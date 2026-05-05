@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <title>GymStreak</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet sin API keys, solo OSM -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root{
+      --bg:#0f0f0f;
+      --bg-elevated:#151515;
+      --panel:#1a1a1a;
+      --accent:#f5a623;
+      --accent-soft:rgba(245,166,35,.2);
+      --text:#e8e8e8;
+      --muted:#9b9b9b;
+      --border:rgba(255,255,255,.11);
+      --ok:#31d36a;
+      --err:#f04747;
+      --warn:#f5a623;
+      --info:#4d8ef0;
+      --radius:16px;
+      --radius-sm:12px;
+      --shadow-soft:0 10px 30px rgba(0,0,0,.45);
+      --shadow-strong:0 18px 50px rgba(0,0,0,.65);
+      --font-ui:"DM Sans",system-ui,-apple-system,sans-serif;
+      --ease:cubic-bezier(.22,1,.36,1);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html{-webkit-tap-highlight-color:transparent}
+    body{
+      min-height:100vh;
+      font-family:var(--font-ui);
+      color:var(--text);
+      background:
+        radial-gradient(circle at 15% -10%, rgba(245,166,35,.18), transparent 42%),
+        radial-gradient(circle at 90% -10%, rgba(245,166,35,.06), transparent 38%),
+        var(--bg);
+      -webkit-font-smoothing:antialiased;
+    }
+    .shell{
+      max-width:480px;
+      margin:0 auto;
+      min-height:100vh;
+      padding-bottom:96px;
+    }
+    .screen{
+      display:none;
+      padding:22px 18px 30px;
+      opacity:0;
+      transform:translateY(8px);
+      transition:opacity 120ms var(--ease),transform 120ms var(--ease);
+    }
+    .screen.active{display:block;opacity:1;transform:translateY(0)}
+
+    h1,h2,h3,.page-title,.big-number{
+      font-family:"Bebas Neue",sans-serif;
+      letter-spacing:.06em;
+      font-weight:400;
+    }
+    .eyebrow{
+      font-size:.72rem;
+      font-weight:700;
+      text-transform:uppercase;
+      letter-spacing:.14em;
+      color:var(--accent);
+      margin-bottom:6px;
+    }
+    .page-title{
+      font-size:clamp(2.1rem,8vw,2.7rem);
+      line-height:1.05;
+    }
+    .page-sub{
+      margin-top:6px;
+      color:var(--muted);
+      font-size:.93rem;
+      max-width:38ch;
+      line-height:1.45;
+    }
+
+    .card{
+      background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(255,255,255,.015));
+      border-radius:var(--radius);
+      border:1px solid var(--border);
+      padding:16px;
+      box-shadow:var(--shadow-soft);
+      backdrop-filter:blur(6px);
+      margin-bottom:14px;
+    }
+    .card-hero{
+      padding:18px;
+      border-color:rgba(255,255,255,.16);
+      box-shadow:var(--shadow-strong);
+    }
+
+    .btn{
+      width:100%;
+      border:none;
+      border-radius:var(--radius-sm);
+      background:linear-gradient(180deg,#ffc757,var(--accent));
+      color:#171008;
+      padding:14px 14px;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      cursor:pointer;
+      box-shadow:0 4px 0 rgba(0,0,0,.35),0 14px 30px rgba(245,166,35,.28);
+      transition:transform .16s var(--ease),filter .16s var(--ease),box-shadow .16s var(--ease);
+      font-size:.8rem;
+    }
+    .btn:hover{
+      transform:translateY(-2px);
+      filter:brightness(1.05);
+      box-shadow:0 4px 0 rgba(0,0,0,.32),0 18px 40px rgba(245,166,35,.38);
+    }
+    .btn:active{transform:translateY(0);filter:brightness(.98)}
+    .btn.secondary{
+      background:linear-gradient(180deg,#4d4d4d,#343434);
+      color:#f2f2f2;
+      box-shadow:0 3px 0 rgba(0,0,0,.5),0 10px 22px rgba(0,0,0,.35);
+    }
+    .btn.small{
+      width:auto;
+      padding:9px 14px;
+      font-size:.75rem;
+      letter-spacing:.06em;
+    }
+
+    .field-label{
+      display:block;
+      font-size:.78rem;
+      font-weight:700;
+      text-transform:uppercase;
+      letter-spacing:.09em;
+      color:var(--muted);
+      margin:2px 0 6px;
+    }
+    .input{
+      width:100%;
+      padding:12px 13px;
+      border-radius:var(--radius-sm);
+      border:1px solid var(--border);
+      background:#151515;
+      color:var(--text);
+      font-family:inherit;
+      font-size:.95rem;
+      outline:none;
+    }
+    .input:focus{
+      border-color:rgba(245,166,35,.45);
+      box-shadow:0 0 0 3px rgba(245,166,35,.18);
+    }
+    .muted{color:var(--muted);font-size:.9rem;line-height:1.45}
+
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px 20px}
+    .auth-inner{width:min(100%,380px)}
+    .logo-mark{
+      width:52px;height:52px;border-radius:14px;margin:0 auto 12px;
+      background:linear-gradient(135deg,#ffc757,var(--accent));
+      display:grid;place-items:center;
+      box-shadow:0 14px 30px rgba(245,166,35,.35);
+    }
+    .logo-mark svg{width:28px;height:28px;fill:#1a1208}
+    .logo-text{
+      text-align:center;
+      font-size:clamp(2.8rem,12vw,3.6rem);
+      letter-spacing:.08em;
+    }
+    .logo-text span{color:var(--accent)}
+    .auth-switch{
+      text-align:center;
+      margin-top:14px;
+      color:var(--muted);
+      font-size:.9rem;
+    }
+    .auth-switch a{
+      color:var(--accent);
+      cursor:pointer;
+      font-weight:700;
+      text-decoration:underline;
+      text-underline-offset:3px;
+      margin-left:4px;
+    }
+
+    .avatar-wrap{
+      width:230px;height:230px;
+      margin:0 auto 8px;
+      position:relative;
+      display:grid;place-items:center;
+    }
+    .avatar-wrap::before{
+      content:"";
+      position:absolute;inset:-8px;border-radius:50%;
+      background:radial-gradient(circle,rgba(245,166,35,.45),transparent 60%);
+      animation:aura 1.8s ease-in-out infinite alternate;
+      z-index:0;
+    }
+    .avatar-wrap.angry svg{filter:hue-rotate(-26deg) saturate(1.45);animation:shake .28s 2}
+    .avatar-svg{width:100%;height:100%;z-index:1}
+    @keyframes aura{from{opacity:.45;transform:scale(1)}to{opacity:.95;transform:scale(1.06)}}
+    @keyframes shake{
+      0%{transform:translateX(0)}25%{transform:translateX(-6px)}
+      50%{transform:translateX(6px)}75%{transform:translateX(-4px)}100%{transform:translateX(0)}
+    }
+    .racha{
+      text-align:center;
+      font-size:clamp(2.7rem,11vw,3.7rem);
+      letter-spacing:.04em;
+      margin-top:4px;
+    }
+    .stats-row{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:10px;
+      margin-top:14px;
+    }
+    .pill{
+      background:var(--bg-elevated);
+      border-radius:var(--radius-sm);
+      border:1px solid var(--border);
+      padding:10px;
+      text-align:center;
+    }
+    .pill-label{
+      display:block;
+      font-size:.72rem;
+      text-transform:uppercase;
+      letter-spacing:.1em;
+      color:var(--muted);
+      font-weight:800;
+      margin-bottom:2px;
+    }
+    .pill strong{
+      font-family:"Bebas Neue",sans-serif;
+      font-size:1.6rem;
+      letter-spacing:.05em;
+    }
+
+    #map-container{
+      margin:10px 0 12px;
+      border-radius:var(--radius-sm);
+      border:1px solid var(--border);
+      overflow:hidden;
+      background:#111;
+    }
+    #map{width:100%;height:300px}
+
+    .bottom-nav{
+      position:fixed;
+      left:0;right:0;bottom:0;
+      margin:0 auto;
+      max-width:480px;
+      padding:8px 6px 10px;
+      background:rgba(10,10,10,.92);
+      backdrop-filter:blur(16px) saturate(1.3);
+      border-top:1px solid var(--border);
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      z-index:40;
+      box-shadow:0 -8px 30px rgba(0,0,0,.55);
+    }
+    .tab{
+      border:none;
+      background:transparent;
+      color:#8d8d8d;
+      cursor:pointer;
+      border-radius:999px;
+      display:grid;justify-items:center;gap:4px;
+      padding:8px 4px;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      font-size:.65rem;
+    }
+    .tab svg{width:20px;height:20px;fill:currentColor;opacity:.88}
+    .tab.active{
+      color:var(--accent);
+      background:rgba(245,166,35,.14);
+    }
+
+    .toast-wrap{
+      position:fixed;
+      right:16px;
+      bottom:96px;
+      z-index:60;
+      max-width:min(340px,calc(100vw - 32px));
+    }
+    .toast{
+      background:rgba(18,18,18,.98);
+      border-radius:12px;
+      border-left:4px solid var(--info);
+      padding:10px 12px;
+      margin-top:8px;
+      box-shadow:var(--shadow-soft);
+      font-size:.88rem;
+      color:#f5f5f5;
+      opacity:0;
+      transform:translateY(8px);
+      animation:toastIn .2s var(--ease) forwards;
+      line-height:1.35;
+    }
+    .toast.ok{border-left-color:var(--ok)}
+    .toast.err{border-left-color:var(--err)}
+    .toast.warn{border-left-color:var(--warn)}
+    .toast.info{border-left-color:var(--info)}
+    @keyframes toastIn{to{opacity:1;transform:translateY(0)}}
+
+    .modal{
+      position:fixed;inset:0;
+      background:rgba(0,0,0,.78);
+      backdrop-filter:blur(3px);
+      display:none;place-items:center;
+      z-index:70;
+      padding:18px;
+    }
+    .modal.show{display:grid}
+    .modal-box{
+      width:min(100%,380px);
+      background:linear-gradient(165deg,#1f1f1f,#151515);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:16px;
+      padding:16px;
+      box-shadow:var(--shadow-strong);
+    }
+    .modal-title{
+      font-family:"Bebas Neue",sans-serif;
+      font-size:2rem;
+      letter-spacing:.06em;
+      margin-bottom:6px;
+    }
+    .modal-actions{display:flex;gap:10px;margin-top:14px}
+
+    .level-flash{
+      position:fixed;inset:0;
+      display:none;place-items:center;
+      background:rgba(245,166,35,.18);
+      backdrop-filter:blur(1px);
+      z-index:80;
+    }
+    .level-flash.show{
+      display:grid;
+      animation:flash 1.5s forwards;
+    }
+    .level-flash span{
+      font-family:"Bebas Neue",sans-serif;
+      font-size:clamp(3.2rem,18vw,5.8rem);
+      color:var(--accent);
+      text-shadow:0 0 34px rgba(245,166,35,.45);
+      letter-spacing:.08em;
+    }
+    @keyframes flash{
+      0%{opacity:0}
+      12%{opacity:1}
+      80%{opacity:1}
+      100%{opacity:0}
+    }
+
+    .debug-btn{
+      position:fixed;
+      top:10px;left:10px;
+      z-index:90;
+      background:#505050;
+      color:#f5f5f5;
+      border:1px solid rgba(255,255,255,.2);
+      border-radius:10px;
+      padding:5px 8px;
+      font-size:.7rem;
+      font-weight:800;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      cursor:pointer;
+    }
+    .debug-panel{
+      position:fixed;
+      top:40px;left:10px;
+      z-index:90;
+      background:#1f1f1f;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.12);
+      padding:8px;
+      display:none;
+      gap:6px;
+      box-shadow:var(--shadow-soft);
+    }
+    .debug-panel.show{display:grid}
+  </style>
+</head>
+<body>
+  <button class="debug-btn" id="debugToggle">MODO DEBUG</button>
+  <div class="debug-panel" id="debugPanel">
+    <!-- ELIMINAR O PROTEGER EN PRODUCCIÓN — este modo permite simular check-ins sin validación geográfica. -->
+    <button class="btn secondary small" id="dbgCheckin" type="button">Simular check-in</button>
+    <button class="btn secondary small" id="dbgBreak" type="button">Simular racha rota</button>
+    <button class="btn secondary small" id="dbgLevel" type="button">Simular subida nivel</button>
+  </div>
+
+  <div class="shell">
+    <div id="app">
+      <section id="screen-auth" class="screen active"></section>
+      <section id="screen-home" class="screen"></section>
+      <section id="screen-friends" class="screen"></section>
+      <section id="screen-rewards" class="screen"></section>
+      <section id="screen-settings" class="screen"></section>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="tab active" data-route="home" type="button">
+      <svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h7v-7h4v7h7V10z"/></svg>
+      <span>Inicio</span>
+    </button>
+    <button class="tab" data-route="friends" type="button">
+      <svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4ZM8 12a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm0 2c-2.8 0-5 1.4-5 3v2h10v-2c0-1.6-2.2-3-5-3Zm8 0c-.7 0-1.4.1-2 .3 1.2.8 2 1.9 2 3.2V19h6v-1.5c0-2-2.6-3.5-6-3.5Z"/></svg>
+      <span>Amigos</span>
+    </button>
+    <button class="tab" data-route="rewards" type="button">
+      <svg viewBox="0 0 24 24"><path d="M6 3h12v4a4 4 0 0 1-2 3.5V21H8V10.5A4 4 0 0 1 6 7Zm-2 0h4v2H6a2 2 0 1 0 0 4h2V7a4 4 0 0 1-4-4Zm18 0h-4v2h2a2 2 0 1 1 0 4h-2V7a4 4 0 0 0 4-4Z"/></svg>
+      <span>Sorteos</span>
+    </button>
+    <button class="tab" data-route="settings" type="button">
+      <svg viewBox="0 0 24 24"><path d="m19.4 13 .1-1-.1-1 2-1.5-2-3.5-2.3.8a7.8 7.8 0 0 0-1.7-1L15 3h-6l-.4 2.8a7.8 7.8 0 0 0-1.7 1L4.6 6 2.6 9.5 4.6 11a7.5 7.5 0 0 0 0 2l-2 1.5 2 3.5 2.3-.8a7.8 7.8 0 0 0 1.7 1L9 21h6l.4-2.8a7.8 7.8 0 0 0 1.7-1l2.3.8 2-3.5ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <div class="modal" id="ticketModal">
+    <div class="modal-box">
+      <h3 class="modal-title">Sorteo confirmado</h3>
+      <p id="ticketText" class="muted"></p>
+      <div class="modal-actions">
+        <button class="btn secondary" id="ticketClose" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="confirmModal">
+    <div class="modal-box">
+      <h3 class="modal-title">Confirmar acción</h3>
+      <p id="confirmText" class="muted"></p>
+      <div class="modal-actions">
+        <button class="btn secondary" id="confirmCancel" type="button">Cancelar</button>
+        <button class="btn" id="confirmAccept" type="button">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="level-flash" id="levelFlash">
+    <span id="flashLevel">NIVEL +1</span>
+  </div>
+
+  <script>
+    // === ESTADO ===
+    const DB_KEY = "gymstreak_db";
+    const SALT = "_gymstreak_salt";
+
+    const tabs = Array.from(document.querySelectorAll(".tab"));
+    const toastWrap = document.getElementById("toastWrap");
+    const ticketModal = document.getElementById("ticketModal");
+    const confirmModal = document.getElementById("confirmModal");
+
+    let db = loadDb();
+    let route = "auth";
+    let authMode = "login";
+    let mapInstance = null;
+    let mapMarker = null;
+    let mapForUser = null;
+
+    function loadDb(){
+      try{
+        const raw = localStorage.getItem(DB_KEY);
+        return raw ? JSON.parse(raw) : { usuarios:{}, usuarioActual:null };
+      }catch{
+        return { usuarios:{}, usuarioActual:null };
+      }
+    }
+    function saveDb(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+    const getCurrentUser = () => db.usuarioActual ? db.usuarios[db.usuarioActual] : null;
+    const todayISO = () => new Date().toISOString().split("T")[0];
+    const parseDate = (iso) => new Date(iso + "T00:00:00");
+    const isWeekend = (d) => [0,6].includes(d.getDay());
+
+    const levelThresholds = [0,5,10,20,30,45,60,80,100];
+    const getLevelFromStreak = (rachaDias) => {
+      if(rachaDias < 100){
+        let lvl = 1;
+        for(let i=0;i<levelThresholds.length;i++) if(rachaDias >= levelThresholds[i]) lvl = i+1;
+        return lvl;
+      }
+      return 10 + Math.floor((rachaDias-100)/25);
+    };
+
+    const puntosPorVisita = (nivel, fecha = new Date()) => {
+      const bonusWeekend = isWeekend(fecha) ? 2 : 0;
+      return 10 + 5*nivel + bonusWeekend;
+    };
+
+    // === UI Y TOASTS ===
+    const toast = (text, type="info")=>{
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = text;
+      toastWrap.appendChild(el);
+      setTimeout(()=>{ el.style.opacity="0"; el.style.transform="translateY(8px)"; setTimeout(()=>el.remove(),220); },3000);
+    };
+
+    const animateNumber = (el,to,prefix="",suffix="",ms=850)=>{
+      const from=0;
+      const start=performance.now();
+      const tick=(now)=>{
+        const p=Math.min((now-start)/ms,1);
+        const v=Math.floor(from+(to-from)*p);
+        el.textContent = `${prefix}${v}${suffix}`;
+        if(p<1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+
+    const showLevelFlash = (nivel)=>{
+      const flash = document.getElementById("levelFlash");
+      const text = document.getElementById("flashLevel");
+      text.textContent = `NIVEL ${nivel}`;
+      flash.classList.add("show");
+      setTimeout(()=>flash.classList.remove("show"),1500);
+    };
+
+    const avatarSvg = (nivel, angry)=>{
+      const baseColor = angry ? "#b34b4b" : "#f5a623";
+      const body =
+        nivel < 4
+          ? `<rect x="68" y="96" width="84" height="96" rx="26" fill="#2a2a2a"/><rect x="54" y="114" width="22" height="64" rx="10" fill="#303030"/><rect x="146" y="114" width="22" height="64" rx="10" fill="#303030"/>`
+          : nivel < 8
+          ? `<rect x="64" y="92" width="92" height="104" rx="24" fill="#343434"/><rect x="48" y="108" width="26" height="74" rx="12" fill="#3b3b3b"/><rect x="146" y="108" width="26" height="74" rx="12" fill="#3b3b3b"/><path d="M82 132h56" stroke="#464646" stroke-width="4"/>`
+          : nivel < 13
+          ? `<rect x="60" y="86" width="100" height="112" rx="22" fill="#3b3b3b"/><rect x="44" y="102" width="30" height="80" rx="12" fill="#454545"/><rect x="146" y="102" width="30" height="80" rx="12" fill="#454545"/><path d="M80 122h60M80 142h60" stroke="#545454" stroke-width="4"/>`
+          : `<rect x="56" y="82" width="108" height="118" rx="22" fill="#424242"/><rect x="40" y="100" width="32" height="86" rx="14" fill="#4a4a4a"/><rect x="148" y="100" width="32" height="86" rx="14" fill="#4a4a4a"/><path d="M78 120h64M78 138h64M78 156h64" stroke="#5a5a5a" stroke-width="4"/>`;
+      const mouth = angry
+        ? `<path d="M88 74 Q110 66 132 74" stroke="#171717" stroke-width="4" fill="none"/>`
+        : nivel >= 4
+        ? `<path d="M90 74 Q110 84 130 74" stroke="#171717" stroke-width="4" fill="none"/>`
+        : `<line x1="92" y1="76" x2="128" y2="76" stroke="#171717" stroke-width="4"/>`;
+      const brows = angry
+        ? `<line x1="84" y1="54" x2="102" y2="50" stroke="#111" stroke-width="4"/><line x1="136" y1="54" x2="118" y2="50" stroke="#111" stroke-width="4"/>`
+        : "";
+      return `
+        <svg class="avatar-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="60" r="34" fill="${baseColor}"/>
+          ${body}
+          ${brows}
+          <circle cx="96" cy="62" r="4" fill="#171717"/><circle cx="124" cy="62" r="4" fill="#171717"/>
+          ${mouth}
+        </svg>`;
+    };
+
+    // === GEO Y MAPA ===
+    const getPosition = () => new Promise((resolve,reject)=>{
+      if(!navigator.geolocation){ reject({code:2}); return;}
+      navigator.geolocation.getCurrentPosition(
+        (pos)=>resolve(pos.coords),
+        (err)=>reject(err),
+        {enableHighAccuracy:true,timeout:12000,maximumAge:0}
+      );
+    });
+
+    const geolocErrorToMsg = (err)=>{
+      if(!err || typeof err.code==="undefined") return "Error desconocido de geolocalización.";
+      if(err.code===1) return "Permiso de geolocalización denegado.";
+      if(err.code===2) return "Servicio de ubicación no disponible en este momento.";
+      if(err.code===3) return "Tiempo de espera agotado al obtener ubicación.";
+      return "Error desconocido de geolocalización.";
+    };
+
+    const obtenerDistanciaMetros = (lat1,lng1,lat2,lng2)=>{
+      const R=6371000;
+      const toRad=(deg)=>deg*Math.PI/180;
+      const dLat=toRad(lat2-lat1);
+      const dLng=toRad(lng2-lng1);
+      const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)**2;
+      const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+      return R*c;
+    };
+
+    const hashPass = (password) => btoa(password + SALT); // Ofuscación básica, no usar en producción real sin backend/bcrypt.
+
+    // === MOTOR DE RACHA ===
+    const aplicarMotorRacha = ()=>{
+      const user = getCurrentUser();
+      if(!user || !user.ultimaVisitaGym) return { angry:false };
+      const start = parseDate(user.ultimaVisitaGym);
+      const end = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      let misses=0;
+      for(let d=new Date(start); d<end; d.setDate(d.getDate()+1)){
+        if(d.getTime()===start.getTime()) continue;
+        if(!isWeekend(d)) misses++;
+      }
+      let angry=false;
+      if(misses<=1) return {angry:false};
+      if(misses===2){
+        toast("Aviso: llevas exactamente 2 días sin entrenar. No rompas tu racha.", "warn");
+        return {angry:false};
+      }
+      const extra = misses-2;
+      user.rachaDias = 0;
+      user.nivel = Math.max(1, user.nivel-extra);
+      angry=true;
+      saveDb();
+      toast("Tu racha se ha roto por inactividad.", "err");
+      return {angry};
+    };
+
+    const registrarCheckinAhora = ()=>{
+      const user = getCurrentUser();
+      if(!user) return;
+      const oldLevel = user.nivel;
+      const now = new Date();
+      const points = puntosPorVisita(user.nivel, now);
+
+      user.rachaDias += 1;
+      user.rachaPuntos += points;
+      user.ultimaVisitaGym = todayISO();
+      user.nivel = getLevelFromStreak(user.rachaDias);
+      user.registroCheckins.push({fecha:now.toISOString(),duracion:30,puntos:points});
+      saveDb();
+      if(user.nivel>oldLevel) showLevelFlash(user.nivel);
+      toast(`Check-in completado: +${points} puntos`, "ok");
+      render();
+    };
+
+    // === ROUTER ===
+    const go = (next)=>{ route=next; render(); };
+    const showOnlyScreen = (id)=>{
+      document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    };
+    const setActiveTab = (r)=>tabs.forEach(t=>t.classList.toggle("active",t.dataset.route===r));
+
+    // === RENDER AUTH ===
+    const renderAuth = ()=>{
+      const screen = document.getElementById("screen-auth");
+      const title = authMode==="login" ? "Iniciar sesión" : "Crear cuenta";
+      const btnText = authMode==="login" ? "Entrar" : "Registrarme";
+      const switchText = authMode==="login" ? "¿No tienes cuenta?" : "¿Ya tienes cuenta?";
+      const switchLink = authMode==="login" ? "Regístrate" : "Inicia sesión";
+
+      screen.innerHTML = `
+        <div class="auth-wrap">
+          <div class="auth-inner">
+            <div class="logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 16 13 2l-1 9 8-3-10 14 1-9-8 3z"/></svg>
+            </div>
+            <h1 class="logo-text">Gym<span>Streak</span></h1>
+            <p class="page-sub" style="text-align:center;margin-top:6px">${authMode==="login"?"Protege tu racha desde hoy.":"Crea tu cuenta y empieza a sumar entrenos."}</p>
+            <div class="card">
+              <h2 style="font-family:'Bebas Neue',sans-serif;letter-spacing:.06em;font-size:1.9rem;margin-bottom:10px">${title}</h2>
+              <label class="field-label" for="authUser">Nombre de usuario</label>
+              <input id="authUser" class="input" autocomplete="username" placeholder="tu_usuario" />
+              <label class="field-label" for="authPass">Contraseña</label>
+              <input id="authPass" type="password" class="input" autocomplete="current-password" placeholder="••••••••" />
+              <button id="authSubmit" class="btn" type="button">${btnText}</button>
+              <div class="auth-switch">
+                <span id="authSwitchText">${switchText}</span>
+                <a id="authSwitch">${switchLink}</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("authSwitch").addEventListener("click", ()=>{
+        authMode = authMode==="login" ? "register" : "login";
+        render();
+      });
+      document.getElementById("authSubmit").addEventListener("click", ()=>{
+        const userName = document.getElementById("authUser").value.trim();
+        const pass = document.getElementById("authPass").value;
+        if(!userName || !pass){
+          toast("Completa usuario y contraseña.", "warn");
+          return;
+        }
+        try{
+          if(authMode==="register"){
+            if(db.usuarios[userName]){
+              toast("Ese usuario ya existe.", "err");
+              return;
+            }
+            db.usuarios[userName] = {
+              passwordHash:hashPass(pass),
+              rachaDias:0,
+              rachaPuntos:0,
+              nivel:1,
+              ultimaVisitaGym:null,
+              gymLat:null,
+              gymLng:null,
+              gymNombre:"",
+              amigos:[],
+              registroCheckins:[],
+              fechaRegistro:new Date().toISOString()
+            };
+            db.usuarioActual = userName;
+            saveDb();
+            toast("Cuenta creada. Bienvenido.", "ok");
+            route="home";
+            render();
+          }else{
+            const u = db.usuarios[userName];
+            if(!u || u.passwordHash !== hashPass(pass)){
+              toast("Usuario o contraseña incorrectos.", "err");
+              return;
+            }
+            db.usuarioActual = userName;
+            saveDb();
+            toast(`Bienvenido, ${userName}`, "ok");
+            route="home";
+            render();
+          }
+        }catch{
+          toast("No se pudo procesar la solicitud.", "err");
+        }
+      });
+    };
+
+    // === RENDER HOME ===
+    const renderHome = ()=>{
+      const user = getCurrentUser();
+      if(!user) return;
+      const {angry} = aplicarMotorRacha();
+
+      const screen = document.getElementById("screen-home");
+      screen.innerHTML = `
+        <div class="page-header">
+          <div class="eyebrow">Inicio</div>
+          <h2 class="page-title">Tu racha hoy</h2>
+          <p class="page-sub">Fichar en tu gimnasio suma puntos y mantiene viva tu racha.</p>
+        </div>
+        <div class="card card-hero">
+          <div class="avatar-wrap ${angry?"angry":""}">
+            ${avatarSvg(user.nivel, angry)}
+          </div>
+          <div class="racha" id="homeRacha">🔥 0 DÍAS</div>
+          <div class="stats-row">
+            <div class="pill">
+              <span class="pill-label">Nivel</span>
+              <strong id="homeLevel">0</strong>
+            </div>
+            <div class="pill">
+              <span class="pill-label">Puntos</span>
+              <strong id="homePoints">0</strong>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="page-title" style="font-size:1.6rem;margin-bottom:6px">Fichar en el gym</h3>
+          <p class="page-sub" style="margin-top:0;margin-bottom:10px">Validamos con geolocalización que estás dentro de 200m de tu gimnasio configurado.</p>
+          <div class="timerBox" id="gymStatus">Listo para fichar</div>
+          <button class="btn" id="btnCheckin" type="button">FICHAR EN EL GYM</button>
+        </div>
+      `;
+
+      animateNumber(document.getElementById("homeRacha"), user.rachaDias, "🔥 ", " DÍAS");
+      animateNumber(document.getElementById("homeLevel"), user.nivel);
+      animateNumber(document.getElementById("homePoints"), Math.floor(user.rachaPuntos));
+
+      document.getElementById("btnCheckin").addEventListener("click", async ()=>{
+        const u = getCurrentUser();
+        if(!u) return;
+        const statusEl = document.getElementById("gymStatus");
+        if(!u.gymLat || !u.gymLng){
+          toast("Configura tu gimnasio en Ajustes primero.", "warn");
+          statusEl.textContent = "Gimnasio no configurado";
+          route="settings"; render();
+          return;
+        }
+        statusEl.textContent = "Verificando ubicación...";
+        try{
+          const coords = await getPosition();
+          if(typeof coords.accuracy === "number" && coords.accuracy > 50){
+            toast("Señal GPS insuficiente. Muévete a un área con mejor cobertura.", "warn");
+            statusEl.textContent = "No se pudo verificar";
+            return;
+          }
+          const dist = obtenerDistanciaMetros(coords.latitude, coords.longitude, u.gymLat, u.gymLng);
+          if(dist > 200){
+            toast("No estás en tu gimnasio.", "err");
+            statusEl.textContent = "Fuera del radio del gimnasio";
+            return;
+          }
+          statusEl.textContent = "Check-in confirmado...";
+          registrarCheckinAhora();
+        }catch(e){
+          toast(geolocErrorToMsg(e), "err");
+          statusEl.textContent = "No se pudo verificar";
+        }
+      });
+    };
+
+    // === RENDER FRIENDS ===
+    const renderFriends = ()=>{
+      const user = getCurrentUser();
+      if(!user) return;
+      const screen = document.getElementById("screen-friends");
+      screen.innerHTML = `
+        <div class="page-header">
+          <div class="eyebrow">Comunidad</div>
+          <h2 class="page-title">Amigos y ranking</h2>
+          <p class="page-sub">Añade amigos ya registrados en este dispositivo y compite por la racha más larga.</p>
+        </div>
+        <div class="card">
+          <h3 class="page-title" style="font-size:1.6rem;margin-bottom:6px">Añadir amigo</h3>
+          <p class="muted" style="margin-bottom:10px">El nombre debe coincidir con un usuario existente.</p>
+          <label class="field-label" for="friendName">Nombre de usuario</label>
+          <input id="friendName" class="input" placeholder="ej: carla_fit" />
+          <button class="btn" id="addFriend" type="button">Añadir amigo</button>
+        </div>
+        <div class="card">
+          <h3 class="page-title" style="font-size:1.6rem;margin-bottom:6px">Clasificación</h3>
+          <div class="rankList" id="rankList"></div>
+        </div>
+      `;
+
+      const rankList = document.getElementById("rankList");
+      const all = [{name:db.usuarioActual, me:true, ...user}, ...user.amigos
+        .map(n=>db.usuarios[n])
+        .filter(Boolean)
+        .map((u,i)=>({name:user.amigos[i], me:false, ...u}))];
+      all.sort((a,b)=>b.rachaDias-a.rachaDias || b.rachaPuntos-a.rachaPuntos);
+
+      all.forEach((u,idx)=>{
+        const row = document.createElement("div");
+        row.className = `rankRow ${u.me?"me":""}`;
+        const strong = document.createElement("strong");
+        strong.textContent = String(idx+1);
+        if(idx===1) strong.classList.add("medal2");
+        if(idx===2) strong.classList.add("medal3");
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = u.name;
+        const lvl = document.createElement("small");
+        lvl.textContent = `Nv.${u.nivel}`;
+        const streak = document.createElement("small");
+        streak.textContent = `🔥 ${u.rachaDias}`;
+        const btn = document.createElement("button");
+        btn.type="button"; btn.className="btn small secondary"; btn.textContent="Retar";
+        if(u.me) btn.disabled=true;
+        else btn.addEventListener("click", ()=>{
+          toast(`Has retado a ${u.name}: "A ver si aguantas mi ritmo."`, "info");
+        });
+        row.append(strong,nameSpan,lvl,streak,btn);
+        rankList.appendChild(row);
+      });
+
+      document.getElementById("addFriend").addEventListener("click", ()=>{
+        const value = document.getElementById("friendName").value.trim();
+        if(!value){
+          toast("No se pudo añadir ese usuario.", "err");
+          return;
+        }
+        if(value===db.usuarioActual || !db.usuarios[value] || user.amigos.includes(value)){
+          toast("No se pudo añadir ese usuario.", "err");
+          return;
+        }
+        user.amigos.push(value);
+        saveDb();
+        toast("Amigo añadido.", "ok");
+        render();
+      });
+    };
+
+    // === RENDER REWARDS ===
+    const renderRewards = ()=>{
+      const user = getCurrentUser();
+      if(!user) return;
+      const screen = document.getElementById("screen-rewards");
+      screen.innerHTML = `
+        <div class="page-header">
+          <div class="eyebrow">Recompensas</div>
+          <h2 class="page-title">Sorteos por hitos</h2>
+          <p class="page-sub">Desbloquea participaciones alcanzando rachas clave.</p>
+        </div>
+      `;
+      const card = document.createElement("div");
+      card.className="card";
+      const list = document.createElement("div");
+      card.appendChild(list);
+      screen.appendChild(card);
+
+      const milestones = [
+        {days:7,name:"Primera semana",brand:"Sorteo MyProtein"},
+        {days:30,name:"Mes de hierro",brand:"Sorteo Nike Sport"},
+        {days:60,name:"Máquina constante",brand:"Sorteo Reebok Elite"},
+        {days:100,name:"Centurión gym",brand:"Sorteo Under Armour Pro"},
+      ];
+      milestones.forEach(m=>{
+        const done = user.rachaDias >= m.days;
+        const remaining = Math.max(0, m.days - user.rachaDias);
+        const progress = Math.min(100, Math.floor(user.rachaDias/m.days*100));
+        const box = document.createElement("div");
+        box.className="card";
+        box.style.padding="14px";
+        box.style.marginBottom="12px";
+        if(done){
+          box.style.borderColor="rgba(245,166,35,.6)";
+          box.style.boxShadow="0 0 0 1px rgba(245,166,35,.18),0 16px 40px rgba(245,166,35,.14)";
+        }
+        const title=document.createElement("h3");
+        title.style.fontFamily="'Bebas Neue',sans-serif";
+        title.style.letterSpacing=".06em";
+        title.style.fontSize="1.7rem";
+        title.textContent=`${m.name} · ${m.days} días`;
+        const brand=document.createElement("div");
+        brand.className="muted";
+        brand.style.marginTop="6px";
+        brand.textContent=m.brand;
+        const desc=document.createElement("div");
+        desc.className="muted";
+        desc.style.margin="6px 0 8px";
+        desc.textContent=done?"Hito alcanzado. Puedes participar en el sorteo.":`Te faltan ${remaining} días.`;
+        const barOuter=document.createElement("div");
+        barOuter.style.height="10px";
+        barOuter.style.borderRadius="999px";
+        barOuter.style.background="#2a2a2a";
+        barOuter.style.overflow="hidden";
+        const bar=document.createElement("div");
+        bar.style.height="100%";
+        bar.style.width=`${progress}%`;
+        bar.style.background="linear-gradient(90deg,#d48a12,var(--accent),#ffd27a)";
+        barOuter.appendChild(bar);
+        box.append(title,brand,desc,barOuter);
+        if(done){
+          const btn=document.createElement("button");
+          btn.type="button";
+          btn.className="btn small";
+          btn.style.marginTop="10px";
+          btn.textContent="PARTICIPAR EN EL SORTEO";
+          btn.addEventListener("click",()=>{
+            // NOTA: En producción real, el número de papeleta debería generarse y registrarse en servidor.
+            const arr=new Uint32Array(1);
+            crypto.getRandomValues(arr);
+            const num=arr[0]%100000;
+            const ticket=`#GYMSK-${String(num).padStart(5,"0")}`;
+            document.getElementById("ticketText").textContent=`Tu papeleta para ${m.brand}: ${ticket}`;
+            ticketModal.classList.add("show");
+          });
+          box.appendChild(btn);
+        }
+        list.appendChild(box);
+      });
+    };
+
+    // === RENDER SETTINGS (MAPA LEAFLET) ===
+    const renderSettings = ()=>{
+      const user=getCurrentUser();
+      if(!user) return;
+      const screen=document.getElementById("screen-settings");
+      screen.innerHTML=`
+        <div class="page-header">
+          <div class="eyebrow">Ajustes</div>
+          <h2 class="page-title">Gym y cuenta</h2>
+          <p class="page-sub">Configura tu gimnasio y revisa tu perfil de entrenamiento.</p>
+        </div>
+        <div class="card">
+          <h3 class="page-title" style="font-size:1.6rem;margin-bottom:6px">Configuración del gimnasio</h3>
+          <p class="muted" id="gymInfo" style="margin-bottom:6px"></p>
+          <div id="map-container"><div id="map"></div></div>
+          <label class="field-label" for="gymName">Nombre del gimnasio</label>
+          <input id="gymName" class="input" placeholder="ej: Iron Temple Plaza" />
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn small secondary" id="btnUseCurrentLocation" type="button">Usar mi ubicación actual</button>
+            <button class="btn small" id="btnSaveGym" type="button">Guardar gimnasio</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="page-title" style="font-size:1.6rem;margin-bottom:6px">Cuenta</h3>
+          <p class="muted">Usuario: <strong id="accUser" style="color:var(--text)"></strong></p>
+          <p class="muted">Visitas totales: <strong id="accVisits" style="color:var(--text)"></strong></p>
+          <p class="muted">Fecha de registro: <strong id="accDate" style="color:var(--text)"></strong></p>
+        </div>
+        <div class="card" style="border-color:rgba(240,71,71,.5);background:linear-gradient(150deg,rgba(240,71,71,.12),rgba(15,15,15,.96))">
+          <h3 class="page-title" style="font-size:1.6rem;color:#ff9c9c;margin-bottom:6px">Zona de peligro</h3>
+          <p class="muted" style="margin-bottom:10px">Borra tu usuario y todos los datos de GymStreak en este navegador.</p>
+          <button class="btn secondary" id="eraseData" type="button">Borrar mis datos</button>
+        </div>
+      `;
+
+      const info=document.getElementById("gymInfo");
+      if(user.gymLat && user.gymLng){
+        info.textContent=`${user.gymNombre || "Gym"} — ${user.gymLat.toFixed(5)}, ${user.gymLng.toFixed(5)}`;
+      }else{
+        info.textContent="No hay gimnasio configurado.";
+      }
+      document.getElementById("gymName").value = user.gymNombre || "";
+      document.getElementById("accUser").textContent = db.usuarioActual || "";
+      document.getElementById("accVisits").textContent = String(user.registroCheckins.length);
+      document.getElementById("accDate").textContent = new Date(user.fechaRegistro||new Date()).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"});
+
+      initMapIfNeeded();
+
+      document.getElementById("btnUseCurrentLocation").addEventListener("click", async ()=>{
+        try{
+          const coords=await getPosition();
+          if(typeof coords.accuracy==="number" && coords.accuracy>50){
+            toast("Señal GPS insuficiente. Muévete a un área con mejor cobertura.", "warn");
+            return;
+          }
+          if(mapInstance && mapMarker){
+            mapInstance.setView([coords.latitude,coords.longitude],16);
+            mapMarker.setLatLng([coords.latitude,coords.longitude]);
+          }
+        }catch(e){ toast(geolocErrorToMsg(e),"err"); }
+      });
+
+      document.getElementById("btnSaveGym").addEventListener("click", ()=>{
+        const name=document.getElementById("gymName").value.trim();
+        if(!name){ toast("Escribe un nombre para tu gimnasio.", "warn"); return;}
+        if(!mapMarker){ toast("Mapa aún no listo. Intenta de nuevo.", "warn"); return;}
+        const {lat,lng}=mapMarker.getLatLng();
+        user.gymLat=lat; user.gymLng=lng; user.gymNombre=name;
+        saveDb();
+        toast("Gimnasio guardado correctamente.", "ok");
+        render();
+      });
+
+      document.getElementById("eraseData").addEventListener("click", ()=>{
+        document.getElementById("confirmText").textContent="¿Seguro que quieres borrar todos tus datos? Esta acción no se puede deshacer.";
+        confirmModal.classList.add("show");
+        const accept=document.getElementById("confirmAccept");
+        const clone=accept.cloneNode(true);
+        accept.parentNode.replaceChild(clone,accept);
+        clone.addEventListener("click",()=>{
+          if(db.usuarioActual && db.usuarios[db.usuarioActual]){
+            delete db.usuarios[db.usuarioActual];
+          }
+          db.usuarioActual=null;
+          saveDb();
+          confirmModal.classList.remove("show");
+          toast("Tus datos se han borrado.", "ok");
+          route="auth";
+          render();
+        });
+        document.getElementById("confirmCancel").onclick=()=>confirmModal.classList.remove("show");
+      });
+    };
+
+    const initMapIfNeeded = async ()=>{
+      const user=getCurrentUser();
+      if(!user) return;
+      const currentName=db.usuarioActual;
+      if(mapInstance && mapForUser===currentName){
+        mapInstance.invalidateSize();
+        return;
+      }
+      mapForUser=currentName;
+      if(mapInstance){
+        try{ mapInstance.remove(); }catch{}
+      }
+      mapInstance=null; mapMarker=null;
+
+      let center={lat:40.4168,lng:-3.7038};
+      try{
+        const coords=await getPosition();
+        center={lat:coords.latitude,lng:coords.longitude};
+      }catch{/* fallback Madrid */}
+
+      mapInstance=L.map("map").setView([center.lat,center.lng],15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+        attribution:"© OpenStreetMap",
+        maxZoom:19
+      }).addTo(mapInstance);
+
+      const startLat=user.gymLat ?? center.lat;
+      const startLng=user.gymLng ?? center.lng;
+      mapMarker=L.marker([startLat,startLng],{draggable:true}).addTo(mapInstance);
+      mapInstance.setView([startLat,startLng],16);
+    };
+
+    // === RENDER Y EVENTOS GLOBALES ===
+    const render = ()=>{
+      db = loadDb();
+      if(!db.usuarioActual || route==="auth"){
+        route="auth";
+        document.getElementById("bottomNav").style.display="none";
+        renderAuth();
+        showOnlyScreen("screen-auth");
+        return;
+      }
+      document.getElementById("bottomNav").style.display="grid";
+      if(route==="home") renderHome();
+      if(route==="friends") renderFriends();
+      if(route==="rewards") renderRewards();
+      if(route==="settings") renderSettings();
+      setActiveTab(route);
+      showOnlyScreen(`screen-${route}`);
+    };
+
+    tabs.forEach(t=>t.addEventListener("click",()=>{ go(t.dataset.route); }));
+
+    document.getElementById("ticketClose").addEventListener("click",()=>ticketModal.classList.remove("show"));
+    document.getElementById("confirmCancel").addEventListener("click",()=>confirmModal.classList.remove("show"));
+
+    // === DEBUG (SIEMPRE VISIBLE EN ESTE PROTOTIPO) ===
+    document.getElementById("debugToggle").addEventListener("click",()=>{
+      document.getElementById("debugPanel").classList.toggle("show");
+    });
+    document.getElementById("dbgCheckin").addEventListener("click",()=>{
+      const u=getCurrentUser();
+      if(!u){ toast("Inicia sesión para usar debug.", "warn"); return;}
+      console.warn("[DEBUG] Acción simulada: check-in completado.");
+      registrarCheckinAhora();
+    });
+    document.getElementById("dbgBreak").addEventListener("click",()=>{
+      const u=getCurrentUser();
+      if(!u){ toast("Inicia sesión para usar debug.", "warn"); return;}
+      console.warn("[DEBUG] Acción simulada: racha rota.");
+      u.rachaDias=0;
+      u.nivel=Math.max(1,u.nivel-3);
+      saveDb();
+      render();
+    });
+    document.getElementById("dbgLevel").addEventListener("click",()=>{
+      const u=getCurrentUser();
+      if(!u){ toast("Inicia sesión para usar debug.", "warn"); return;}
+      console.warn("[DEBUG] Acción simulada: subida de nivel.");
+      const old=u.nivel;
+      u.rachaDias += 25;
+      u.nivel=getLevelFromStreak(u.rachaDias);
+      saveDb();
+      if(u.nivel>old) showLevelFlash(u.nivel);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
+
